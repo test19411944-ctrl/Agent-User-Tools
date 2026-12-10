@@ -182,10 +182,14 @@ button.active { background: var(--fg); color: #000; }
 </div>
 
 <div class="color-row">
-  <span>สี:</span>
+  <span>สีแปรง:</span>
   <input type="color" id="brush-color" value="#00ff41">
   <span>ขนาด:</span>
   <input type="range" id="brush-size" min="1" max="30" value="3">
+</div>
+<div class="color-row" style="margin-top: 6px;">
+  <span>สีข้อความ:</span>
+  <input type="color" id="text-color" value="#00ff41" title="เลือกสี แล้วคลิกที่กล่องข้อความเพื่อเปลี่ยนสี">
 </div>
 
 <!-- Adjustments -->
@@ -422,7 +426,7 @@ canvas.addEventListener('touchend', stopDraw);
 function createTextBox(name = '', value = '', x = 10, y = 10) {
   state.tbCounter++;
   const id = `tb-${state.tbCounter}`;
-  const tb = { id, name: name || `Text ${state.tbCounter}`, value, x, y, w: 160, h: 60, locked: false };
+  const tb = { id, name: name || `Text ${state.tbCounter}`, value, x, y, w: 160, h: 60, locked: false, color: '#00ff41' };
   state.textBoxes.push(tb);
   renderTextBoxOnCanvas(tb);
   renderTBList();
@@ -443,9 +447,9 @@ function renderTextBoxOnCanvas(tb) {
   textarea.value = tb.value;
   textarea.style.left = tb.x + 'px';
   textarea.style.top = tb.y + 'px';
-  textarea.style.width = tb.w + 'px';
+   textarea.style.width = tb.w + 'px';
   textarea.style.height = tb.h + 'px';
-
+  textarea.style.color = tb.color || '#00ff41'; // เพิ่มบรรทัดนี้
   // Sync value back to state
   textarea.addEventListener('input', () => {
     tb.value = textarea.value;
@@ -529,6 +533,18 @@ function renderTBList() {
 document.getElementById('btn-add-text').addEventListener('click', () => {
   createTextBox();
 });
+// เปลี่ยนสีข้อความเมื่อคลิกเลือกสี
+
+document.getElementById('text-color').addEventListener('input', (e) => {
+  const activeEl = document.activeElement;
+  if (activeEl && activeEl.classList.contains('smart-text-box')) {
+    const tb = state.textBoxes.find(t => t.id === activeEl.id);
+    if (tb) {
+      tb.color = e.target.value;
+      activeEl.style.color = e.target.value;
+    }
+  }
+});
 
 // === Magic Text: AI Auto-fill (ใช้ Universal API) ===
 document.getElementById('btn-ai-fill').addEventListener('click', async () => {
@@ -538,28 +554,51 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
   }
 
   const fieldNames = emptyFields.map(f => f.name).join(', ');
-  const prompt = `ช่วยแต่งข้อความสั้นๆ เพื่อเติมลงในช่อง [${fieldNames}] ของภาพโปสเตอร์ ให้อ่านง่ายและสวยงาม (ตอบเฉพาะข้อความ ไม่ต้องมีเครื่องหมายคำพูด)`;
+    const prompt = `ช่วยแต่งข้อความสั้นๆ เพื่อเติมลงในช่อง [${fieldNames}] ของภาพโปสเตอร์\n\nข้อกำหนดสำคัญ: ตอบกลับมาในรูปแบบ ["ชื่อช่อง":"ข้อความ", "ชื่อช่อง2":"ข้อความ2"] เท่านั้น ห้ามมีเครื่องหมาย backtick (\\`\\`\\`) ครอบ ห้ามพิมพ์คำอธิบายอื่นใดปน`;
   
   log('📤 กำลังส่งคำขอไปให้ AI...');
   const btn = document.getElementById('btn-ai-fill');
   btn.textContent = '⏳ รอ AI...';
   btn.disabled = true;
 
-  try {
-    // เรียกใช้ Universal API ที่เราสร้างขึ้น!
+    try {
+    // เรียกใช้ Universal API
     const aiText = await AgentTool.askAI(prompt); 
     
-    // เอา Text ที่ได้ มาเติมลงช่อง (แยกบรรทัด)
-    const lines = aiText.split('\n').filter(l => l.trim());
+    const answers = {};
+    // ล้าง markdown ที่ AI อาจจะแถมมา
+    const cleanText = aiText.replace(/```/g, '').trim();
+    
+    // ใช้ Regex จับคู่รูปแบบ "ชื่อช่อง" : "ข้อความ"
+    const regex = /"([^"]+)"\s*:\s*"([^"]*)"/g;
+    let match;
+    while ((match = regex.exec(cleanText)) !== null) {
+        answers[match[1]] = match[2];
+    }
+
+    // ถ้าจับคู่ไม่เจอเลย (AI ไม่ทำตามสั่ง) ให้ Fallback แยกบรรทัดแบบเดิม
+    if (Object.keys(answers).length === 0) {
+        log('⚠️ รูปแบบไม่ตรง จะพยายามแยกบรรทัดให้แทน');
+        const lines = cleanText.split('\n').filter(l => l.trim());
+        emptyFields.forEach((tb, index) => {
+            if (lines[index]) answers[tb.name] = lines[index];
+        });
+    }
+
     let filled = 0;
-    emptyFields.forEach((tb, index) => {
-        if (lines[index]) {
-            tb.value = lines[index];
+    // เติมค่าลงในช่องที่ตรงกับชื่อ
+    emptyFields.forEach((tb) => {
+        if (answers[tb.name]) {
+            tb.value = answers[tb.name];
             const el = document.getElementById(tb.id);
-            if (el) { el.value = tb.value; el.dispatchEvent(new Event('input', { bubbles: true })); }
+            if (el) { 
+                el.value = tb.value; 
+                el.dispatchEvent(new Event('input', { bubbles: true })); 
+            }
             filled++;
         }
     });
+    
     log(`✅ เติมข้อความด้วย AI สำเร็จ! (${filled} ช่อง)`);
   } catch (err) {
     log('❌ Error: ' + err.message);
@@ -568,7 +607,6 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
     btn.disabled = false;
   }
 });
-
 // === Save as PNG ===
 // === Save as PNG (ฉบับแก้ไขแล้ว) ===
 function getImageBase64() {
@@ -581,7 +619,7 @@ function getImageBase64() {
   state.textBoxes.forEach(tb => {
     if (!tb.value.trim()) return;
     ectx.font = '14px Courier New';
-    ectx.fillStyle = '#00ff41';
+    ectx.fillStyle = tb.color || '#00ff41';
     ectx.fillText(tb.value, tb.x + 6, tb.y + 20, tb.w - 12);
   });
 
