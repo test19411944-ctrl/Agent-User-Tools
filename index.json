@@ -4,6 +4,11 @@
       "name": "test-tools",
       "icon": "🧪",
       "description": "Tools สำหรับทดสอบ — UI ครบทุกฟีเจอร์ แต่ปุ่มไม่ทำงานจริง"
+    },
+    {
+      "name": "mini-image-editor",
+      "icon": "🖼️",
+      "description": "แต่งรูปง่ายๆ บน Canvas + Smart Text Box ที่ AI เติมได้"
     }
   ]
 }
