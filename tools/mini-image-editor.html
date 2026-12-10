@@ -554,14 +554,16 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
   }
 
   const fieldNames = emptyFields.map(f => f.name).join(', ');
-     const prompt = 'ช่วยแต่งข้อความสั้นๆ เพื่อเติมลงในช่อง [' + fieldNames + '] ของภาพโปสเตอร์\n\nข้อกำหนดสำคัญ: ตอบกลับมาในรูปแบบ ["ชื่อช่อง":"ข้อความ", "ชื่อช่อง2":"ข้อความ2"] เท่านั้น ห้ามมีเครื่องหมาย backtick (```) ครอบ ห้ามพิมพ์คำอธิบายอื่นใดปน';
+  
+  // ใช้ Single Quote ต่อสตริง ป้องกันปัญหา Backtick
+  const prompt = 'ช่วยแต่งข้อความสั้นๆ เพื่อเติมลงในช่อง [' + fieldNames + '] ของภาพโปสเตอร์\n\nข้อกำหนดสำคัญ: ตอบกลับมาในรูปแบบ ["ชื่อช่อง":"ข้อความ", "ชื่อช่อง2":"ข้อความ2"] เท่านั้น ห้ามมีเครื่องหมาย backtick ครอบ ห้ามพิมพ์คำอธิบายอื่นใดปน';
   
   log('📤 กำลังส่งคำขอไปให้ AI...');
   const btn = document.getElementById('btn-ai-fill');
   btn.textContent = '⏳ รอ AI...';
   btn.disabled = true;
 
-    try {
+  try {
     // เรียกใช้ Universal API
     const aiText = await AgentTool.askAI(prompt); 
     
@@ -599,7 +601,7 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
         }
     });
     
-    log(`✅ เติมข้อความด้วย AI สำเร็จ! (${filled} ช่อง)`);
+    log('✅ เติมข้อความด้วย AI สำเร็จ! (' + filled + ' ช่อง)');
   } catch (err) {
     log('❌ Error: ' + err.message);
   } finally {
@@ -607,8 +609,8 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
     btn.disabled = false;
   }
 });
+
 // === Save as PNG ===
-// === Save as PNG (ฉบับแก้ไขแล้ว) ===
 function getImageBase64() {
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = canvas.width;
@@ -637,7 +639,7 @@ if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
   });
 }
 
-// ปุ่ม Save ใน Tool (แค่แจ้งเตือน ให้ไปกด Save ที่ Extension)
+// ปุ่ม Save ใน Tool (แค่แจ้งเตือน ให้ไปกด Save ที่ขอบล่างของหน้าต่าง)
 document.getElementById('btn-save').addEventListener('click', () => {
   log('💾 ข้อมูลพร้อมแล้ว! กดปุ่ม Save ที่ขอบล่างของหน้าต่างเพื่อดาวน์โหลดครับ');
 });
@@ -646,7 +648,3 @@ document.getElementById('btn-save').addEventListener('click', () => {
 fitCanvas();
 redraw();
 log('🖼️ Mini Image Editor พร้อมใช้งาน');
-
-</script>
-</body>
-</html>
