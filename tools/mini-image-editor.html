@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Image Editor</title>
+<style>
+:root {
+  --bg: #0a0a0a;
+  --fg: #00ff41;
+  --dim: #00aa2a;
+  --border: #00ff4155;
+  --input-bg: transparent;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Courier New', monospace;
+  padding: 12px;
+  width: 100%;
+  min-height: 100vh;
+}
+h1 { font-size: 1.1rem; margin-bottom: 10px; text-align: center; }
+
+/* Canvas Area */
+.canvas-wrapper {
+  position: relative;
+  width: 100%;
+  border: 1px dashed var(--border);
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: #111;
+}
+canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+
+/* Smart Text Box - โปร่งใส วางทับ Canvas ได้ */
+.smart-text-box {
+  position: absolute;
+  background: transparent;
+  border: 1px dashed var(--fg);
+  color: var(--fg);
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  padding: 6px;
+  resize: both;
+  overflow: auto;
+  min-width: 80px;
+  min-height: 36px;
+  max-width: 90%;
+  max-height: 300px;
+  outline: none;
+  z-index: 10;
+}
+.smart-text-box:focus {
+  border-style: solid;
+  box-shadow: 0 0 6px var(--dim);
+}
+.smart-text-box.locked {
+  pointer-events: none;
+  border-color: var(--dim);
+  opacity: 0.7;
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+button, input[type="file"] {
+  background: var(--input-bg);
+  color: var(--fg);
+  border: 1px solid var(--fg);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+button:hover { background: var(--dim); color: #000; }
+button.active { background: var(--fg); color: #000; }
+
+/* Sliders */
+.slider-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+}
+.slider-group label { min-width: 70px; }
+.slider-group input[type="range"] {
+  flex: 1;
+  accent-color: var(--fg);
+}
+
+/* Color Picker Row */
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+}
+.color-row input[type="color"] {
+  width: 32px; height: 28px;
+  border: 1px solid var(--fg);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Text Boxes List */
+.textboxes-section {
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.textboxes-section h2 {
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+.tb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tb-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tb-item input {
+  flex: 1;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 4px 6px;
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+.tb-item button {
+  padding: 4px 8px;
+  font-size: 0.7rem;
+}
+
+/* Log area */
+.log-area {
+  margin-top: 10px;
+  font-size: 0.7rem;
+  color: var(--dim);
+  min-height: 20px;
+}
+</style>
+</head>
+<body>
+
+<h1>🖼️ Mini Image Editor</h1>
+
+<!-- Upload -->
+<div class="controls">
+  <input type="file" id="upload" accept="image/*" data-log="อัปโหลดรูป">
+  <button id="btn-add-text" data-log="เพิ่มช่องข้อความ">➕ เพิ่ม Text Box</button>
+  <button id="btn-ai-fill" data-log="เติมด้วยAI">🪄 เติมด้วย AI</button>
+  <button id="btn-save" data-log="บันทึก">💾 Save PNG</button>
+</div>
+
+<!-- Canvas + Overlay Text Boxes -->
+<div class="canvas-wrapper" id="canvas-wrapper">
+  <canvas id="main-canvas"></canvas>
+</div>
+
+<!-- Drawing Tools -->
+<div class="controls">
+  <button id="tool-brush" class="active">🖌️ Brush</button>
+  <button id="tool-eraser">🧹 Eraser</button>
+  <button id="tool-none">✋ Move</button>
+</div>
+
+<div class="color-row">
+  <span>สี:</span>
+  <input type="color" id="brush-color" value="#00ff41">
+  <span>ขนาด:</span>
+  <input type="range" id="brush-size" min="1" max="30" value="3">
+</div>
+
+<!-- Adjustments -->
+<div class="slider-group">
+  <label>Brightness</label>
+  <input type="range" id="adj-brightness" min="0" max="200" value="100">
+</div>
+<div class="slider-group">
+  <label>Contrast</label>
+  <input type="range" id="adj-contrast" min="0" max="200" value="100">
+</div>
+<div class="controls">
+  <button id="btn-rotate">↻ หมุน 90°</button>
+  <button id="btn-flip">⇔ Flip</button>
+  <button id="btn-grayscale">⬛ ขาวดำ</button>
+  <button id="btn-reset-filter">🔄 รีเซ็ต</button>
+</div>
+
+<!-- Text Boxes Management -->
+<div class="textboxes-section">
+  <h2>📝 Smart Text Boxes</h2>
+  <div class="tb-list" id="tb-list"></div>
+</div>
+
+<div class="log-area" id="log-area"></div>
+
+<script>
+// === State ===
+const state = {
+  image: null,
+  rotation: 0,
+  flipped: false,
+  grayscale: false,
+  brightness: 100,
+  contrast: 100,
+  tool: 'brush', // brush | eraser | none
+  brushColor: '#00ff41',
+  brushSize: 3,
+  drawing: false,
+  textBoxes: [], // {id, name, value, x, y, w, h, locked}
+  tbCounter: 0
+};
+
+// === DOM ===
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('canvas-wrapper');
+const logArea = document.getElementById('log-area');
+const tbList = document.getElementById('tb-list');
+
+// === Logging ===
+function log(msg) {
+  logArea.textContent = msg;
+  if (typeof AgentTool !== 'undefined' && AgentTool.log) {
+    AgentTool.log(msg);
+  }
+}
+
+// === Upload Image ===
+document.getElementById('upload').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      state.image = img;
+      state.rotation = 0;
+      state.flipped = false;
+      fitCanvas();
+      redraw();
+      log('✅ อัปโหลดรูปสำเร็จ');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+// === Canvas Sizing ===
+function fitCanvas() {
+  if (!state.image) return;
+  const maxW = wrapper.clientWidth;
+  const ratio = state.image.height / state.image.width;
+  canvas.width = maxW;
+  canvas.height = maxW * ratio;
+}
+
+// === Redraw Everything ===
+function redraw() {
+  if (!state.image) {
+    ctx.fillStyle = '#111';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+
+  // Apply filters
+  let filterStr = `brightness(${state.brightness}%) contrast(${state.contrast}%)`;
+  if (state.grayscale) filterStr += ' grayscale(100%)';
+  ctx.filter = filterStr;
+
+  // Save context for transform
+  ctx.save();
+
+  // Center transform
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  ctx.translate(cx, cy);
+  ctx.rotate((state.rotation * Math.PI) / 180);
+  if (state.flipped) ctx.scale(-1, 1);
+
+  // Draw image centered
+  const scale = Math.min(canvas.width / state.image.width, canvas.height / state.image.height);
+  const w = state.image.width * scale;
+  const h = state.image.height * scale;
+  ctx.drawImage(state.image, -w / 2, -h / 2, w, h);
+
+  ctx.restore();
+  ctx.filter = 'none';
+}
+
+// === Adjustment Sliders ===
+document.getElementById('adj-brightness').addEventListener('input', (e) => {
+  state.brightness = parseInt(e.target.value);
+  redraw();
+});
+document.getElementById('adj-contrast').addEventListener('input', (e) => {
+  state.contrast = parseInt(e.target.value);
+  redraw();
+});
+
+// === Transform Buttons ===
+document.getElementById('btn-rotate').addEventListener('click', () => {
+  state.rotation = (state.rotation + 90) % 360;
+  redraw();
+  log('↻ หมุน 90°');
+});
+document.getElementById('btn-flip').addEventListener('click', () => {
+  state.flipped = !state.flipped;
+  redraw();
+  log('⇔ Flip');
+});
+document.getElementById('btn-grayscale').addEventListener('click', () => {
+  state.grayscale = !state.grayscale;
+  redraw();
+  log(state.grayscale ? '⬛ ขาวดำ เปิด' : '🎨 สีปกติ');
+});
+document.getElementById('btn-reset-filter').addEventListener('click', () => {
+  state.brightness = 100;
+  state.contrast = 100;
+  state.grayscale = false;
+  state.rotation = 0;
+  state.flipped = false;
+  document.getElementById('adj-brightness').value = 100;
+  document.getElementById('adj-contrast').value = 100;
+  redraw();
+  log('🔄 รีเซ็ตทั้งหมด');
+});
+
+// === Tool Selection ===
+['brush', 'eraser', 'none'].forEach(t => {
+  document.getElementById(`tool-${t}`).addEventListener('click', () => {
+    state.tool = t;
+    document.querySelectorAll('.controls button[id^="tool-"]').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tool-${t}`).classList.add('active');
+    canvas.style.cursor = t === 'none' ? 'default' : 'crosshair';
+  });
+});
+
+// === Brush Settings ===
+document.getElementById('brush-color').addEventListener('input', (e) => {
+  state.brushColor = e.target.value;
+});
+document.getElementById('brush-size').addEventListener('input', (e) => {
+  state.brushSize = parseInt(e.target.value);
+});
+
+// === Drawing on Canvas ===
+let lastX = 0, lastY = 0;
+
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY
+  };
+}
+
+function startDraw(e) {
+  if (state.tool === 'none') return;
+  state.drawing = true;
+  const pos = getPos(e);
+  lastX = pos.x;
+  lastY = pos.y;
+}
+
+function draw(e) {
+  if (!state.drawing || state.tool === 'none') return;
+  e.preventDefault();
+  const pos = getPos(e);
+  ctx.beginPath();
+  ctx.moveTo(lastX, lastY);
+  ctx.lineTo(pos.x, pos.y);
+  ctx.strokeStyle = state.tool === 'eraser' ? '#0a0a0a' : state.brushColor;
+  ctx.lineWidth = state.brushSize;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (state.tool === 'eraser') {
+    ctx.globalCompositeOperation = 'source-over';
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.stroke();
+  lastX = pos.x;
+  lastY = pos.y;
+}
+
+function stopDraw() {
+  state.drawing = false;
+}
+
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('mousemove', draw);
+canvas.addEventListener('mouseup', stopDraw);
+canvas.addEventListener('mouseleave', stopDraw);
+canvas.addEventListener('touchstart', startDraw, { passive: false });
+canvas.addEventListener('touchmove', draw, { passive: false });
+canvas.addEventListener('touchend', stopDraw);
+
+// === Smart Text Box System ===
+function createTextBox(name = '', value = '', x = 10, y = 10) {
+  state.tbCounter++;
+  const id = `tb-${state.tbCounter}`;
+  const tb = { id, name: name || `Text ${state.tbCounter}`, value, x, y, w: 160, h: 60, locked: false };
+  state.textBoxes.push(tb);
+  renderTextBoxOnCanvas(tb);
+  renderTBList();
+  log(`➕ เพิ่ม "${tb.name}"`);
+  return tb;
+}
+
+function renderTextBoxOnCanvas(tb) {
+  // Remove existing overlay if any
+  const existing = document.getElementById(tb.id);
+  if (existing) existing.remove();
+
+  const textarea = document.createElement('textarea');
+  textarea.id = tb.id;
+  textarea.className = 'smart-text-box' + (tb.locked ? ' locked' : '');
+  textarea.dataset.magicId = tb.name;
+  textarea.placeholder = tb.name;
+  textarea.value = tb.value;
+  textarea.style.left = tb.x + 'px';
+  textarea.style.top = tb.y + 'px';
+  textarea.style.width = tb.w + 'px';
+  textarea.style.height = tb.h + 'px';
+
+  // Sync value back to state
+  textarea.addEventListener('input', () => {
+    tb.value = textarea.value;
+  });
+
+  // Track position/size changes via ResizeObserver
+  const ro = new ResizeObserver(() => {
+    tb.w = textarea.offsetWidth;
+    tb.h = textarea.offsetHeight;
+  });
+  ro.observe(textarea);
+
+  // Drag support (simple)
+  let dragging = false, dragOffX = 0, dragOffY = 0;
+  textarea.addEventListener('mousedown', (e) => {
+    if (tb.locked) return;
+    dragging = true;
+    dragOffX = e.offsetX;
+    dragOffY = e.offsetY;
+  });
+  textarea.addEventListener('mousemove', (e) => {
+    if (!dragging || tb.locked) return;
+    const rect = wrapper.getBoundingClientRect();
+    tb.x = e.clientX - rect.left - dragOffX;
+    tb.y = e.clientY - rect.top - dragOffY;
+    textarea.style.left = tb.x + 'px';
+    textarea.style.top = tb.y + 'px';
+  });
+  textarea.addEventListener('mouseup', () => { dragging = false; });
+  textarea.addEventListener('mouseleave', () => { dragging = false; });
+
+  wrapper.appendChild(textarea);
+}
+
+function renderTBList() {
+  tbList.textContent = '';
+  state.textBoxes.forEach((tb, idx) => {
+    const div = document.createElement('div');
+    div.className = 'tb-item';
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.value = tb.name;
+    nameInput.placeholder = 'ชื่อช่อง';
+    nameInput.addEventListener('input', () => {
+      tb.name = nameInput.value;
+      const el = document.getElementById(tb.id);
+      if (el) {
+        el.dataset.magicId = tb.name;
+        el.placeholder = tb.name;
+      }
+    });
+
+    const lockBtn = document.createElement('button');
+    lockBtn.textContent = tb.locked ? '🔓' : '🔒';
+    lockBtn.addEventListener('click', () => {
+      tb.locked = !tb.locked;
+      const el = document.getElementById(tb.id);
+      if (el) el.classList.toggle('locked', tb.locked);
+      lockBtn.textContent = tb.locked ? '🔓' : '🔒';
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '❌';
+    delBtn.addEventListener('click', () => {
+      const el = document.getElementById(tb.id);
+      if (el) el.remove();
+      state.textBoxes.splice(idx, 1);
+      renderTBList();
+      log(`❌ ลบ "${tb.name}"`);
+    });
+
+    div.appendChild(nameInput);
+    div.appendChild(lockBtn);
+    div.appendChild(delBtn);
+    tbList.appendChild(div);
+  });
+}
+
+// Add Text Box Button
+document.getElementById('btn-add-text').addEventListener('click', () => {
+  createTextBox();
+});
+
+// === Magic Text: AI Auto-fill (ใช้ Universal API) ===
+document.getElementById('btn-ai-fill').addEventListener('click', async () => {
+  const emptyFields = state.textBoxes.filter(tb => !tb.locked && !tb.value.trim());
+  if (emptyFields.length === 0) {
+    return log('⚠️ ไม่มีช่องว่างให้เติม (หรือถูกล็อคไว้)');
+  }
+
+  const fieldNames = emptyFields.map(f => f.name).join(', ');
+  const prompt = `ช่วยแต่งข้อความสั้นๆ เพื่อเติมลงในช่อง [${fieldNames}] ของภาพโปสเตอร์ ให้อ่านง่ายและสวยงาม (ตอบเฉพาะข้อความ ไม่ต้องมีเครื่องหมายคำพูด)`;
+  
+  log('📤 กำลังส่งคำขอไปให้ AI...');
+  const btn = document.getElementById('btn-ai-fill');
+  btn.textContent = '⏳ รอ AI...';
+  btn.disabled = true;
+
+  try {
+    // เรียกใช้ Universal API ที่เราสร้างขึ้น!
+    const aiText = await AgentTool.askAI(prompt); 
+    
+    // เอา Text ที่ได้ มาเติมลงช่อง (แยกบรรทัด)
+    const lines = aiText.split('\n').filter(l => l.trim());
+    let filled = 0;
+    emptyFields.forEach((tb, index) => {
+        if (lines[index]) {
+            tb.value = lines[index];
+            const el = document.getElementById(tb.id);
+            if (el) { el.value = tb.value; el.dispatchEvent(new Event('input', { bubbles: true })); }
+            filled++;
+        }
+    });
+    log(`✅ เติมข้อความด้วย AI สำเร็จ! (${filled} ช่อง)`);
+  } catch (err) {
+    log('❌ Error: ' + err.message);
+  } finally {
+    btn.textContent = '🪄 เติมด้วย AI';
+    btn.disabled = false;
+  }
+});
+
+// === Save as PNG ===
+document.getElementById('btn-save').addEventListener('click', () => {
+  // Flatten text boxes onto canvas before export
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = canvas.width;
+  exportCanvas.height = canvas.height;
+  const ectx = exportCanvas.getContext('2d');
+
+  // Draw current canvas content
+  ectx.drawImage(canvas, 0, 0);
+
+  // Draw text boxes as text
+  state.textBoxes.forEach(tb => {
+    if (!tb.value.trim()) return;
+    ectx.font = '14px Courier New';
+    ectx.fillStyle = '#00ff41';
+    ectx.fillText(tb.value, tb.x + 6, tb.y + 20, tb.w - 12);
+  });
+
+  const dataUrl = exportCanvas.toDataURL('image/png');
+  const base64 = dataUrl.split(',')[1];
+
+  if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
+    AgentTool.onSave(() => ({
+      filename: 'edited-image.png',
+      content: base64,
+      mime: 'image/png'
+    }));
+    log('💾 บันทึก PNG สำเร็จ');
+  } else {
+    // Fallback: download directly
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'edited-image.png';
+    a.click();
+    log('💾 ดาวน์โหลด PNG (fallback)');
+  }
+});
+
+// === Init ===
+fitCanvas();
+redraw();
+log('🖼️ Mini Image Editor พร้อมใช้งาน');
+</script>
+</body>
+</html>
