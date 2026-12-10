@@ -570,17 +570,14 @@ document.getElementById('btn-ai-fill').addEventListener('click', async () => {
 });
 
 // === Save as PNG ===
-document.getElementById('btn-save').addEventListener('click', () => {
-  // Flatten text boxes onto canvas before export
+// === Save as PNG (ฉบับแก้ไขแล้ว) ===
+function getImageBase64() {
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = canvas.width;
   exportCanvas.height = canvas.height;
   const ectx = exportCanvas.getContext('2d');
-
-  // Draw current canvas content
   ectx.drawImage(canvas, 0, 0);
 
-  // Draw text boxes as text
   state.textBoxes.forEach(tb => {
     if (!tb.value.trim()) return;
     ectx.font = '14px Courier New';
@@ -588,30 +585,30 @@ document.getElementById('btn-save').addEventListener('click', () => {
     ectx.fillText(tb.value, tb.x + 6, tb.y + 20, tb.w - 12);
   });
 
-  const dataUrl = exportCanvas.toDataURL('image/png');
-  const base64 = dataUrl.split(',')[1];
+  return exportCanvas.toDataURL('image/png').split(',')[1];
+}
 
-  if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
-    AgentTool.onSave(() => ({
+// ลงทะเบียน Save ทันทีเมื่อโหลด Tool (ไม่ต้องรอกดปุ่ม)
+if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
+  AgentTool.onSave(function() {
+    return {
       filename: 'edited-image.png',
-      content: base64,
-      mime: 'image/png'
-    }));
-    log('💾 บันทึก PNG สำเร็จ');
-  } else {
-    // Fallback: download directly
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = 'edited-image.png';
-    a.click();
-    log('💾 ดาวน์โหลด PNG (fallback)');
-  }
+      mime: 'image/png',
+      content: getImageBase64()
+    };
+  });
+}
+
+// ปุ่ม Save ใน Tool (แค่แจ้งเตือน ให้ไปกด Save ที่ Extension)
+document.getElementById('btn-save').addEventListener('click', () => {
+  log('💾 ข้อมูลพร้อมแล้ว! กดปุ่ม Save ที่ขอบล่างของหน้าต่างเพื่อดาวน์โหลดครับ');
 });
 
 // === Init ===
 fitCanvas();
 redraw();
 log('🖼️ Mini Image Editor พร้อมใช้งาน');
+
 </script>
 </body>
 </html>
