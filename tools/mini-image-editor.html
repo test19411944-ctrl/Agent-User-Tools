@@ -640,11 +640,12 @@ if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
 }
 
 // ปุ่ม Save ใน Tool (แค่แจ้งเตือน ให้ไปกด Save ที่ขอบล่างของหน้าต่าง)
+// ปุ่ม Save ใน Tool (เรียกใช้ API ของ Extension โดยตรง)
 document.getElementById('btn-save').addEventListener('click', () => {
-  log('💾 ข้อมูลพร้อมแล้ว! กดปุ่ม Save ที่ขอบล่างของหน้าต่างเพื่อดาวน์โหลดครับ');
+  if (typeof AgentTool !== 'undefined' && AgentTool.triggerSave) {
+      log('💾 กำลังบันทึก...');
+      AgentTool.triggerSave();
+  } else {
+      log('💾 กรุณากดปุ่ม Save ที่ขอบล่างของหน้าต่างครับ');
+  }
 });
-
-// === Init ===
-fitCanvas();
-redraw();
-log('🖼️ Mini Image Editor พร้อมใช้งาน');
