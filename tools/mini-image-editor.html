@@ -166,8 +166,8 @@ button.active { background: var(--fg); color: #000; }
   <input type="file" id="upload" accept="image/*" data-log="อัปโหลดรูป">
   <button id="btn-add-text" data-log="เพิ่มช่องข้อความ">➕ เพิ่ม Text Box</button>
   <button id="btn-ai-fill" data-log="เติมด้วยAI">🪄 เติมด้วย AI</button>
-  <button id="btn-save" data-log="บันทึก">💾 Save PNG</button>
 </div>
+<p style="margin:4px 0 8px;font-size:11px;color:var(--dim);text-align:center;">💾 บันทึกรูปเป็น PNG: กดปุ่ม <b>Save</b> ที่แถบด้านล่างของหน้าต่างนี้</p>
 
 <!-- Canvas + Overlay Text Boxes -->
 <div class="canvas-wrapper" id="canvas-wrapper">
@@ -638,14 +638,3 @@ if (typeof AgentTool !== 'undefined' && AgentTool.onSave) {
     };
   });
 }
-
-// ปุ่ม Save ใน Tool (แค่แจ้งเตือน ให้ไปกด Save ที่ขอบล่างของหน้าต่าง)
-// ปุ่ม Save ใน Tool (เรียกใช้ API ของ Extension โดยตรง)
-document.getElementById('btn-save').addEventListener('click', () => {
-  if (typeof AgentTool !== 'undefined' && AgentTool.triggerSave) {
-      log('💾 กำลังบันทึก...');
-      AgentTool.triggerSave();
-  } else {
-      log('💾 กรุณากดปุ่ม Save ที่ขอบล่างของหน้าต่างครับ');
-  }
-});
