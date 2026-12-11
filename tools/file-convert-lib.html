@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Converter (lib)</title>
+
+<!-- ⚠️ EXTERNAL LIBS — ผิดกฎข้อ 1 ใช้ทดสอบเท่านั้น -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+:root {
+  --bg: #050805; --panel: #0c150e; --line: #1c6b32;
+  --fg: #00ff41; --dim: #00aa30; --info: #38d4ff;
+  --warn: #ffb020; --err: #ff5c5c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: transparent; color: var(--fg);
+  font: 13px/1.5 'Courier New', ui-monospace, monospace; }
+body { padding: 4px; }
+h1 { font-size: 15px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+label { display: block; margin: 10px 0 4px; color: var(--dim); font-size: 12px; }
+input, textarea, select { width: 100%; padding: 9px; background: #000; color: var(--fg);
+  border: 1px solid var(--fg); border-radius: 8px; font: inherit; }
+input:focus { outline: none; box-shadow: 0 0 0 3px rgba(0,255,65,.2); }
+button { padding: 9px 12px; background: #000; color: var(--fg); border: 1px solid var(--line);
+  border-radius: 8px; font: inherit; cursor: pointer; }
+button:hover { background: var(--fg); color: #000; border-color: var(--fg); }
+button.primary { background: var(--fg); color: #000; font-weight: bold; }
+button.danger { color: var(--err); border-color: #7a2626; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.row > * { flex: 1; }
+.tabs { display: flex; margin-bottom: 10px; }
+.tabs button { flex: 1; border-radius: 0; border-right: none; }
+.tabs button:first-child { border-radius: 8px 0 0 8px; }
+.tabs button:last-child { border-radius: 0 8px 8px 0; border-right: 1px solid var(--line); }
+.tabs button.active { background: var(--fg); color: #000; }
+.list { margin: 10px 0 0; padding: 0; list-style: none; }
+.list li { padding: 6px 8px; margin: 4px 0; border-left: 2px solid var(--line);
+  background: rgba(0,255,65,.05); word-break: break-word;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.list li button { padding: 2px 8px; font-size: 12px; flex: 0 0 auto; }
+.msg { margin-top: 8px; font-size: 12px; min-height: 18px; }
+.msg.err { color: var(--err); }
+.msg.ok { color: var(--info); }
+.msg.warn { color: var(--warn); }
+.hidden { display: none; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px; margin-top: 10px; max-height: 220px; overflow-y: auto; }
+.thumbs img { width: 100%; height: 70px; object-fit: cover;
+  border: 1px solid var(--line); border-radius: 4px; }
+.hint { font-size: 11px; color: var(--dim); margin-top: 4px; }
+.banner { background: rgba(255,176,32,.1); border: 1px solid var(--warn);
+  color: var(--warn); padding: 6px 8px; border-radius: 6px; font-size: 11px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div class="banner">⚠️ โหลดไลบรารีภายนอก — ผิดกฎข้อ 1 ใช้ทดสอบเท่านั้น</div>
+
+<h1>🔄 แปลงไฟล์ (lib)</h1>
+
+<div class="tabs">
+  <button id="convl-tab-img2pdf" class="active" data-log="แท็บรูปเป็นPDF">🖼️→📄 รูป→PDF</button>
+  <button id="convl-tab-pdf2img" data-log="แท็บPDFเป็นรูป">📄→🖼️ PDF→รูป</button>
+</div>
+
+<!-- IMAGE → PDF -->
+<div id="convl-panel-img2pdf">
+  <label for="convl-img-input">เลือกรูป (หลายไฟล์ได้)</label>
+  <input type="file" id="convl-img-input" accept="image/*" multiple data-log="เลือกไฟล์รูป">
+  <div class="hint">สร้าง PDF ด้วย jsPDF — รองรับ JPG/PNG/WebP (แปลงเป็น JPEG ก่อนฝัง)</div>
+  <div id="convl-thumbs" class="thumbs"></div>
+  <div id="convl-img-hint" class="hint">ยังไม่มีรูป</div>
+  <div class="row">
+    <button id="convl-add-img" data-log="ปุ่มเพิ่มรูป">เพิ่มรูป</button>
+    <button id="convl-clear-img" class="danger" data-log="ปุ่มล้างรูป">ล้าง</button>
+  </div>
+  <div class="row">
+    <button id="convl-make-pdf" class="primary" data-log="ปุ่มสร้างPDF">สร้าง PDF</button>
+  </div>
+  <div id="convl-img-msg" class="msg"></div>
+</div>
+
+<!-- PDF → IMAGE -->
+<div id="convl-panel-pdf2img" class="hidden">
+  <label for="convl-pdf-input">เลือกไฟล์ PDF</label>
+  <input type="file" id="convl-pdf-input" accept="application/pdf,.pdf" data-log="เลือกไฟล์PDF">
+  <div class="hint">render ทุกหน้าด้วย pdf.js → PNG (ได้ทุก PDF รวมถึงข้อความ/เวกเตอร์)</div>
+  <label for="convl-scale">ความละเอียด (scale)</label>
+  <select id="convl-scale" data-log="เลือกความละเอียด">
+    <option value="1">1x (เร็ว, เล็ก)</option>
+    <option value="2" selected>2x (แนะนำ)</option>
+    <option value="3">3x (ละเอียด, ไฟล์ใหญ่)</option>
+  </select>
+  <div class="row">
+    <button id="convl-extract" class="primary" data-log="ปุ่มแปลงPDFเป็นรูป">แปลงเป็นรูป</button>
+    <button id="convl-clear-pdf" class="danger" data-log="ปุ่มล้างPDF">ล้าง</button>
+  </div>
+  <div id="convl-pdf-msg" class="msg"></div>
+  <ul id="convl-pdf-list" class="list"></ul>
+</div>
+
+<script>
+(function () {
+  var AgentTool = window.AgentTool || { log: function () {}, onSave: function () {} };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function say(el, text, kind) {
+    el.textContent = text || '';
+    el.className = 'msg ' + (kind || '');
+  }
+
+  // ตั้ง worker ของ pdf.js
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  // ===== TABS =====
+  $('convl-tab-img2pdf').addEventListener('click', function () {
+    $('convl-tab-img2pdf').classList.add('active');
+    $('convl-tab-pdf2img').classList.remove('active');
+    $('convl-panel-img2pdf').classList.remove('hidden');
+    $('convl-panel-pdf2img').classList.add('hidden');
+  });
+  $('convl-tab-pdf2img').addEventListener('click', function () {
+    $('convl-tab-pdf2img').classList.add('active');
+    $('convl-tab-img2pdf').classList.remove('active');
+    $('convl-panel-pdf2img').classList.remove('hidden');
+    $('convl-panel-img2pdf').classList.add('hidden');
+  });
+
+  // ===== IMAGE → PDF =====
+  var images = []; // [{ dataUrl, width, height }]
+
+  function renderThumbs() {
+    var box = $('convl-thumbs');
+    box.textContent = '';
+    images.forEach(function (im) {
+      var img = document.createElement('img');
+      img.src = im.dataUrl;
+      box.appendChild(img);
+    });
+    $('convl-img-hint').textContent = images.length
+      ? images.length + ' รูป'
+      : 'ยังไม่มีรูป';
+  }
+
+  function readAsDataURL(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function loadImage(url) {
+    return new Promise(function (res, rej) {
+      var img = new Image();
+      img.onload = function () { res(img); };
+      img.onerror = function () { rej(new Error('โหลดรูปไม่ได้')); };
+      img.src = url;
+    });
+  }
+
+  async function toJpeg(url, maxDim) {
+    var img = await loadImage(url);
+    var w = img.naturalWidth, h = img.naturalHeight;
+    if (maxDim && Math.max(w, h) > maxDim) {
+      var s = maxDim / Math.max(w, h);
+      w = Math.round(w * s); h = Math.round(h * s);
+    }
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return { dataUrl: c.toDataURL('image/jpeg', 0.9), width: w, height: h };
+  }
+
+  $('convl-add-img').addEventListener('click', async function () {
+    var input = $('convl-img-input');
+    if (!input.files || input.files.length === 0) {
+      say($('convl-img-msg'), 'ยังไม่ได้เลือกรูป', 'err');
+      return;
+    }
+    say($('convl-img-msg'), 'กำลังโหลด...', 'ok');
+    try {
+      var added = 0;
+      for (var i = 0; i < input.files.length; i++) {
+        var f = input.files[i];
+        if (!/^image\//.test(f.type)) continue;
+        var url = await readAsDataURL(f);
+        var conv = await toJpeg(url, 2400);
+        images.push(conv);
+        added++;
+      }
+      input.value = '';
+      renderThumbs();
+      say($('convl-img-msg'), 'เพิ่มแล้ว ' + added + ' รูป', 'ok');
+      AgentTool.log('เพิ่มรูป: ' + added);
+    } catch (e) {
+      say($('convl-img-msg'), 'ผิดพลาด: ' + e.message, 'err');
+    }
+  });
+
+  $('convl-clear-img').addEventListener('click', function () {
+    images = [];
+    $('convl-img-input').value = '';
+    renderThumbs();
+    say($('convl-img-msg'), 'ล้างแล้ว', 'ok');
+  });
+
+  $('convl-make-pdf').addEventListener('click', function () {
+    if (images.length === 0) {
+      say($('convl-img-msg'), 'ยังไม่มีรูป', 'err');
+      return;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      say($('convl-img-msg'), 'โหลด jsPDF ไม่สำเร็จ (อาจโดน CSP บล็อก)', 'err');
+      return;
+    }
+    try {
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = null;
+      images.forEach(function (im) {
+        var orient = im.width > im.height ? 'landscape' : 'portrait';
+        if (!pdf) {
+          pdf = new JsPDF({ orientation: orient, unit: 'px', format: [im.width, im.height] });
+        } else {
+          pdf.addPage([im.width, im.height], orient);
+        }
+        pdf.addImage(im.dataUrl, 'JPEG', 0, 0, im.width, im.height);
+      });
+      pdf.save('images.pdf');
+      say($('convl-img-msg'), 'สร้าง PDF สำเร็จ (' + images.length + ' หน้า)', 'ok');
+      AgentTool.log('jsPDF สร้าง PDF: ' + images.length + ' หน้า');
+    } catch (e) {
+      say($('convl-img-msg'), 'ผิดพลาด: ' + e.message, 'err');
+    }
+  });
+
+  // ===== PDF → IMAGE (pdf.js) =====
+  function triggerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  $('convl-extract').addEventListener('click', async function () {
+    var input = $('convl-pdf-input');
+    var file = input.files && input.files[0];
+    if (!file) {
+      say($('convl-pdf-msg'), 'ยังไม่ได้เลือก PDF', 'err');
+      return;
+    }
+    if (!window.pdfjsLib) {
+      say($('convl-pdf-msg'), 'โหลด pdf.js ไม่สำเร็จ (อาจโดน CSP บล็อก)', 'err');
+      return;
+    }
+    var scale = parseFloat($('convl-scale').value) || 2;
+    say($('convl-pdf-msg'), 'กำลังอ่าน PDF...', 'ok');
+    $('convl-pdf-list').textContent = '';
+    try {
+      var buf = await file.arrayBuffer();
+      var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      say($('convl-pdf-msg'), 'มี ' + pdf.numPages + ' หน้า กำลัง render...', 'ok');
+
+      var ul = $('convl-pdf-list');
+      for (var p = 1; p <= pdf.numPages; p++) {
+        var page = await pdf.getPage(p);
+        var vp = page.getViewport({ scale: scale });
+        var canvas = document.createElement('canvas');
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, vp.width, vp.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        var blob = await new Promise(function (res) {
+          canvas.toBlob(function (b) { res(b); }, 'image/png');
+        });
+        var name = 'page-' + String(p).padStart(2, '0') + '.png';
+
+        (function (b, nm) {
+          var li = document.createElement('li');
+          var span = document.createElement('span');
+          span.textContent = nm + ' (' + Math.round(b.size / 1024) + ' KB)';
+          li.appendChild(span);
+          var btn = document.createElement('button');
+          btn.textContent = 'ดาวน์โหลด';
+          btn.addEventListener('click', function () {
+            triggerDownload(b, nm);
+          });
+          li.appendChild(btn);
+          ul.appendChild(li);
+        })(blob, name);
+      }
+      say($('convl-pdf-msg'), 'เสร็จ ' + pdf.numPages + ' หน้า', 'ok');
+      AgentTool.log('pdf.js render: ' + pdf.numPages + ' หน้า scale=' + scale);
+    } catch (e) {
+      say($('convl-pdf-msg'), 'ผิดพลาด: ' + e.message, 'err');
+    }
+  });
+
+  $('convl-clear-pdf').addEventListener('click', function () {
+    $('convl-pdf-input').value = '';
+    $('convl-pdf-list').textContent = '';
+    say($('convl-pdf-msg'), 'ล้างแล้ว', 'ok');
+  });
+
+  renderThumbs();
+})();
+</script>
+</body>
+</html>
