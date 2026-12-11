@@ -9,6 +9,16 @@
       "name": "mini-image-editor",
       "icon": "🖼️",
       "description": "แต่งรูปง่ายๆ บน Canvas + Smart Text Box ที่ AI เติมได้"
+    },
+    {
+      "name": "file-convert",
+      "icon": "🔄",
+      "description": "แปลงรูปเป็น PDF และดึงรูปจาก PDF ออกมาเป็นไฟล์"
+    },
+    {
+      "name": "file-convert-lib",
+      "icon": "🧪",
+      "description": "ทดสอบแปลงไฟล์ด้วย jsPDF + pdf.js — render PDF ได้ทุกหน้า"
     }
   ]
 }
